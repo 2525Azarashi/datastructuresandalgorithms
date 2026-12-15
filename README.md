@@ -55,6 +55,7 @@
 ## URL / ルート
 - GitHub: https://github.com/2525Azarashi/datastructuresandalgorithms
 - `/#/answers?a=r<回>` 課題レポートの解説（第1〜13回、答えをかくすモード・一覧コピー付き）
+- `/#/exam` 試験対策（試験案内・カウントダウン・持ち物チェック・各回チェックリスト・問題例1〜4の解答・証明集13本・ランダム図示練習13種・整列/データ構造の比較表・落とし穴・総合クイズ22問）
 - `/#/` ホーム ・ `/#/lecture/:n` 各回 ・ `/#/lecture/:n?a=<章ID>` 章へ直接 ・ `/#/cheatsheet` ・ `/#/glossary`
 
 ## 講義の追加方法（次回以降）

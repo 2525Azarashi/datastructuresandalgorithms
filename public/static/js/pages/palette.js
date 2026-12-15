@@ -11,6 +11,12 @@ export function openPalette() {
     { t: '計算量表', g: 'ページ', href: '#/cheatsheet' },
     { t: '用語集', g: 'ページ', href: '#/glossary' },
     { t: '課題の解説', g: 'ページ', href: '#/answers' },
+    { t: '試験対策', g: 'ページ', href: '#/exam' },
+    { t: '試験対策：証明集', g: '試験', href: '#/exam?a=ex-proof' },
+    { t: '試験対策：図示練習（ランダム問題）', g: '試験', href: '#/exam?a=ex-gen' },
+    { t: '試験対策：各回チェックリスト', g: '試験', href: '#/exam?a=ex-check' },
+    { t: '試験対策：試験案内（日時・場所・持ち物）', g: '試験', href: '#/exam?a=ex-info' },
+    { t: '試験対策：総合クイズ', g: '試験', href: '#/exam?a=ex-quiz' },
     ...LECTURES.map((l) => ({ t: `第${l.n}回 課題レポートの解説`, g: '課題', href: `#/answers?a=r${l.n}` })),
     ...LECTURES.flatMap((l) => [
       { t: `第${l.n}回 ${l.title}`, g: '講義', href: `#/lecture/${l.n}` },
