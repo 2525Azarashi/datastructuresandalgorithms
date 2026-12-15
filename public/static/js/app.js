@@ -11,6 +11,7 @@ import { renderAnswers } from './pages/answers.js'
 import { openPalette } from './pages/palette.js'
 import { sheet, closeSheet, skeleton, pullToRefresh } from './lib/patterns.js'
 import { toast } from './lib/ui.js'
+import { initAmbient, starField } from './lib/ambient.js'
 import { quizProgress } from './lib/quiz.js'
 
 const BRAND = `<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="4" width="36" height="34" rx="12" fill="#3d2e54"/><rect x="2" y="1.5" width="36" height="34" rx="12" fill="#ffd23f" stroke="#3d2e54" stroke-width="2.4"/><path d="M12 24 20 12 28 24" stroke="#3d2e54" stroke-width="2.4" fill="none" stroke-linejoin="round"/><circle cx="12" cy="24" r="4.2" fill="#ff8a3d" stroke="#3d2e54" stroke-width="2.2"/><circle cx="20" cy="12" r="4.2" fill="#fff" stroke="#3d2e54" stroke-width="2.2"/><circle cx="28" cy="24" r="4.2" fill="#3fa9f5" stroke="#3d2e54" stroke-width="2.2"/></svg>`
@@ -58,6 +59,10 @@ function openMenu() {
 function onScroll() {
   const el = $('#site-header')
   el.classList.toggle('scrolled', scrollY > 10)
+  const hero = $('.hero')
+  const hh = hero ? hero.offsetHeight : 0
+  document.body.classList.toggle('over-hero', !!hero && scrollY < hh * 0.8)
+  if (hero && scrollY < hh) document.documentElement.style.setProperty('--sy', String(scrollY))
   const max = document.documentElement.scrollHeight - innerHeight
   $('.progress-bar', el).style.width = (max > 0 ? (scrollY / max) * 100 : 0) + '%'
 }
@@ -75,6 +80,17 @@ function showSkeleton(path) {
   const main = $('#app')
   main.innerHTML = ''
   main.appendChild(skeleton(kindOf(path)))
+}
+
+// 序章: 一晩に一度だけ、光が灯って消える
+function intro() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || sessionStorage.getItem('dsa:intro')) return
+  sessionStorage.setItem('dsa:intro', '1')
+  const el = h('div#splash', { 'aria-hidden': 'true' }, h('div', h('div.in-mark', 'DS&A'), h('span.in-line'), h('div.in-sub', 'data structures & algorithms')))
+  document.body.appendChild(el)
+  const out = () => { el.classList.add('out'); setTimeout(() => el.remove(), 1500) }
+  setTimeout(out, 2300)
+  el.addEventListener('click', out)
 }
 
 let cleanup = null
@@ -106,6 +122,8 @@ function route() {
   typeset(page)
   observeReveal(page)
   kinetic(page)
+  const heroEl = $('.hero', page)
+  if (heroEl) starField(heroEl)
   if (anchor && path !== '/answers') requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView())
   else scrollTo({ top: 0, behavior: 'instant' })
   onScroll()
@@ -124,6 +142,8 @@ addEventListener('hashchange', () => {
 })
 lastPath = (location.hash.replace(/^#/, '') || '/').split('?a=')[0]
 initGlobalMotion()
+initAmbient()
+intro()
 header()
 footer()
 // 初回: フォントと数式の準備を待つあいだ骨組みを見せる

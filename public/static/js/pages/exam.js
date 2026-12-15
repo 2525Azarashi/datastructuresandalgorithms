@@ -27,18 +27,24 @@ const para = (htm) => h('p', { style: { margin: '8px 0', color: 'var(--ink-2)' }
 
 /* ---------- 1. 試験案内 ---------- */
 function countdown(cleanups) {
-  const big = h('div.v'), small = h('div.small')
+  const cells = ['日', '時間', '分', '秒'].map((k) => ({ v: h('span.cd-v', '--'), k }))
+  const note = h('div.cd-note')
+  const poem = h('div.cd-poem')
+  const pad = (n) => String(n).padStart(2, '0')
   const tick = () => {
     const ms = EXAM_AT - new Date()
-    if (ms <= 0) { big.textContent = '試験日を過ぎました'; small.textContent = ''; return }
-    const d = Math.floor(ms / 864e5), hh = Math.floor((ms % 864e5) / 36e5), mm = Math.floor((ms % 36e5) / 6e4)
-    big.innerHTML = `あと <b style="font-size:1.6em">${d}</b> 日 ${hh} 時間 ${mm} 分`
-    small.textContent = `2027年1月6日（水）1限 9:00 開始 ／ 試験時間 75 分（〜10:15 目安、講義枠は 10:40 まで）`
+    if (ms <= 0) { cells.forEach((c) => (c.v.textContent = '00')); poem.textContent = '試験日を過ぎました。おつかれさま。'; return }
+    const d = Math.floor(ms / 864e5), hh = Math.floor((ms % 864e5) / 36e5), mm = Math.floor((ms % 36e5) / 6e4), ss = Math.floor((ms % 6e4) / 1e3)
+    ;[d, hh, mm, ss].forEach((x, i) => { const t = i === 0 ? String(x) : pad(x); if (cells[i].v.textContent !== t) cells[i].v.textContent = t })
+    poem.textContent = d > 30 ? 'まだ、時間はたっぷりある。' : d > 7 ? '一日ずつ、確かに近づいている。' : d > 1 ? 'あと少し。積み重ねたものを信じて。' : 'いよいよ。深呼吸をして。'
   }
+  note.textContent = '2027年1月6日（水）1限 9:00 開始 ／ 試験時間 75 分（〜10:15 目安、講義枠は 10:40 まで）'
   tick()
-  const t = setInterval(tick, 30000)
+  const t = setInterval(tick, 1000)
   cleanups.push(() => clearInterval(t))
-  return h('div.stat.hl', { style: { padding: '14px 20px' } }, h('div.k', 'COUNTDOWN'), big, small)
+  const row = h('div.cd-row')
+  cells.forEach((c, i) => { if (i) row.append(h('span.cd-sep', ':')); row.append(h('div.cd-cell', c.v, h('span.cd-k', c.k))) })
+  return h('div.cd', h('div.cd-line', 'Until the exam — 期末試験まで'), row, poem, note)
 }
 
 function bagList() {
