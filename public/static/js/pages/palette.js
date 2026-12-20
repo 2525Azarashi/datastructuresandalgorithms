@@ -17,6 +17,9 @@ export function openPalette() {
     { t: '試験対策：各回チェックリスト', g: '試験', href: '#/exam?a=ex-check' },
     { t: '試験対策：試験案内（日時・場所・持ち物）', g: '試験', href: '#/exam?a=ex-info' },
     { t: '試験対策：総合クイズ', g: '試験', href: '#/exam?a=ex-quiz' },
+    { t: '試験対策：模擬試験（75分・100点）', g: '試験', href: '#/exam?a=ex-mock' },
+    { t: '試験対策：弱点ダッシュボード', g: '試験', href: '#/exam?a=ex-weak' },
+    { t: '試験対策：応用問題（設計）', g: '試験', href: '#/exam?a=ex-apply' },
     ...LECTURES.map((l) => ({ t: `第${l.n}回 課題レポートの解説`, g: '課題', href: `#/answers?a=r${l.n}` })),
     ...LECTURES.flatMap((l) => [
       { t: `第${l.n}回 ${l.title}`, g: '講義', href: `#/lecture/${l.n}` },

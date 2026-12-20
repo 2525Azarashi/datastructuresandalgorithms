@@ -6,24 +6,23 @@
 import { h, table, callout, store, typeset, toast, seg } from '../lib/ui.js'
 import { quiz } from '../lib/quiz.js'
 import { MUST, PROOFS, PITFALLS, FORMAT, PLAN, EXAM_QUIZ } from './exam-data.js'
-import { GEN, rndDistinct, drawBin, heapTree, minHeapInsert, bstBuild, bstHeight, insertionTrace } from './exam-gen.js'
+import { drawBin, heapTree, minHeapInsert, bstBuild, bstHeight, insertionTrace } from './exam-gen.js'
+import { ALL_GEN, GEN_META, FIELDS, MOCK_POOL, makeProblem } from './exam-gen2.js'
+import { PROOFS2, QUIZ2, APPLIED } from './exam-data2.js'
+import { sec, sub, para, problemView, notifyStats } from './exam-common.js'
+import { mock, weak } from './exam-mock.js'
 
 const EXAM_AT = new Date('2027-01-06T09:00:00+09:00')
 const SEQ = [21, 34, 64, 36, 8, 50, 18, 88, 33, 68]
 const SEQ_S = SEQ.join(' ')
 
 const SECTIONS = [
-  ['ex-info', '試験案内'], ['ex-format', '形式と進め方'], ['ex-check', '各回チェック'], ['ex-sample', '問題例の解答'],
-  ['ex-proof', '証明集'], ['ex-gen', '図示練習'], ['ex-table', '比較表'], ['ex-pit', '落とし穴'], ['ex-quiz', '総合クイズ'],
+  ['ex-info', '試験案内'], ['ex-weak', '弱点'], ['ex-format', '形式と進め方'], ['ex-check', '各回チェック'], ['ex-sample', '問題例の解答'],
+  ['ex-proof', '証明集'], ['ex-apply', '応用問題'], ['ex-gen', '図示練習'], ['ex-mock', '模擬試験'], ['ex-table', '比較表'], ['ex-pit', '落とし穴'], ['ex-quiz', '総合クイズ'],
 ]
 
-const sec = (id, eyebrow, title, desc, ...body) =>
-  h('section.section.wrap', { id, style: { paddingBlock: 'clamp(36px,6vw,64px)' } },
-    h('div.sec-head', h('div', h('div.eyebrow', eyebrow), h('h2', title)), desc ? h('p', { html: desc }) : null),
-    ...body)
-
-const sub = (t) => h('h3', { style: { margin: '28px 0 10px', fontSize: '18px', fontWeight: 900 }, html: t })
-const para = (htm) => h('p', { style: { margin: '8px 0', color: 'var(--ink-2)' }, html: htm })
+const PROOF_ALL = [...PROOFS, ...PROOFS2]
+const QUIZ_ALL = [...EXAM_QUIZ, ...QUIZ2]
 
 /* ---------- 1. 試験案内 ---------- */
 function countdown(cleanups) {
@@ -158,7 +157,7 @@ function samples() {
 
 /* ---------- 5. 証明集 ---------- */
 function proofs() {
-  const dets = PROOFS.map((p) => h('details.card', { id: p.id, style: { padding: '14px 18px', marginBottom: '10px' } },
+  const dets = PROOF_ALL.map((p) => h('details.card', { id: p.id, style: { padding: '14px 18px', marginBottom: '10px' } },
     h('summary', { style: { cursor: 'pointer', fontWeight: 900, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' } },
       h('span.tag', p.tag), h('span.lec-pill', `第${p.lec}回`), h('span', { html: p.title })),
     h('div.prose', { style: { marginTop: '10px', maxWidth: 'none' } },
@@ -170,38 +169,75 @@ function proofs() {
   const openAll = h('button.op.ghost', { onclick: () => { dets.forEach((d) => (d.open = true)); typeset(box) } }, 'すべて開く')
   const closeAll = h('button.op.ghost', { onclick: () => dets.forEach((d) => (d.open = false)) }, 'すべて閉じる')
   const box = h('div', dets)
-  return sec('ex-proof', 'Proofs', '証明集（そのまま答案に書ける形）', '試験の「証明問題」用。講義スライドの証明を、手順ごとに整理。',
+  return sec('ex-proof', 'Proofs', '証明集（そのまま答案に書ける形）', `試験の「証明問題」用。講義スライドの証明を、手順ごとに整理（${PROOF_ALL.length} 本）。`,
     hint, h('div.ctrl-row', openAll, closeAll), box)
 }
 
 /* ---------- 6. 図示練習ジェネレータ ---------- */
 function generator() {
-  let kind = GEN[0].id, n = 8, B = 7, mode = 'lin', cur = null
-  const sel = h('select', { 'aria-label': '問題の種類', style: { padding: '6px 10px', borderRadius: '10px', border: '2px solid var(--edge)', background: 'var(--panel)', font: 'inherit' }, onchange: (e) => { kind = e.target.value; make() } },
-    GEN.map((g) => h('option', { value: g.id }, g.label)))
+  let kind = ALL_GEN[0].id, n = 8, B = 7, mode = 'lin', cur = null, marked = false
+  const stat = () => store.get('exam:gen', {})
+  const sel = h('select', { 'aria-label': '問題の種類', style: { padding: '8px 12px', borderRadius: '12px', border: '1px solid var(--line-2)', background: 'var(--glass)', font: 'inherit', maxWidth: '100%' }, onchange: (e) => { kind = e.target.value; make() } },
+    FIELDS.map(([f, label]) => h('optgroup', { label },
+      ALL_GEN.filter((g) => MOCK_POOL[f].includes(g.id)).map((g) => h('option', { value: g.id }, `［第${GEN_META[g.id].lec}回］${g.label}`)))))
   const nSel = seg([[6, '6個'], [8, '8個'], [10, '10個（試験と同じ）']], 8, (v) => { n = v; make() })
   const bSel = seg([[5, 'B=5'], [7, 'B=7'], [11, 'B=11']], 7, (v) => { B = v; make() })
   const mSel = seg([['lin', '線形'], ['quad', '2次'], ['dbl', '2重']], 'lin', (v) => { mode = v; make() })
-  const qBox = h('div.narr'), numBox = h('div', { style: { fontFamily: 'var(--f-mono)', fontSize: '20px', fontWeight: 900, letterSpacing: '.05em', margin: '10px 0' } }), aBox = h('div', { style: { marginTop: '12px' } })
+  const holder = h('div')
   const optRow = h('div.ctrl-row')
-  const show = h('button.op', { onclick: () => { aBox.innerHTML = ''; aBox.append(h('div.arr-name', { style: { marginTop: 0 } }, '模範解答'), ...cur.a); typeset(aBox) } }, '解答を見る')
+  const marks = h('div.ctrl-row.gen-mark', { style: { display: 'none' } })
+  const counter = h('div.small', { style: { color: 'var(--mute)', marginTop: '8px' } })
+  const paintCounter = () => {
+    const all = Object.values(stat()).reduce((p, x) => ({ ok: p.ok + (x.ok || 0), ng: p.ng + (x.ng || 0) }), { ok: 0, ng: 0 })
+    const me = stat()[kind] || { ok: 0, ng: 0 }
+    counter.textContent = `この種類：○ ${me.ok || 0} / × ${me.ng || 0}　・　全体：${all.ok + all.ng} 問練習（正答率 ${all.ok + all.ng ? Math.round((all.ok / (all.ok + all.ng)) * 100) : 0}%）`
+  }
+  const record = (ok) => {
+    if (marked) return
+    marked = true
+    const st = stat(); const e = st[kind] || { ok: 0, ng: 0 }
+    e[ok ? 'ok' : 'ng']++; st[kind] = e; store.set('exam:gen', st); notifyStats(); paintCounter()
+    marks.querySelectorAll('button').forEach((b) => (b.disabled = true))
+    counter.textContent += ok ? '　✓ ○ を記録しました' : '　✓ × を記録しました（弱点ダッシュボードに反映）'
+  }
+  marks.append(h('span.small', { style: { color: 'var(--mute)' } }, '自己採点：'),
+    h('button.op', { onclick: () => record(true) }, '○ できた'), h('button.op.ghost', { onclick: () => record(false) }, '× 間違えた'))
+  let view = null
+  const show = h('button.op', { onclick: () => view && view.reveal() }, '解答を見る')
   const make = () => {
-    const g = GEN.find((x) => x.id === kind)
-    const nums = rndDistinct(n, 1, kind === 'bs' ? 60 : 99)
-    cur = g.make(nums, { B, mode })
+    const g = ALL_GEN.find((x) => x.id === kind)
+    cur = makeProblem(kind, n, { B, mode })
+    marked = false
+    marks.style.display = 'none'; marks.querySelectorAll('button').forEach((b) => (b.disabled = false))
     optRow.innerHTML = ''
-    optRow.append(h('div.field', h('label', '個数'), nSel), g.needB ? h('div.field', h('label', 'B'), bSel) : null, g.needMode ? h('div.field', h('label', '探査'), mSel) : null)
-    numBox.textContent = nums.join('  ')
-    qBox.innerHTML = cur.q
-    aBox.innerHTML = ''
-    typeset(qBox)
+    optRow.append(...[h('div.field', h('label', '個数'), nSel), g.needB ? h('div.field', h('label', 'B'), bSel) : null, g.needMode ? h('div.field', h('label', '探査'), mSel) : null].filter(Boolean))
+    view = problemView(cur, { onReveal: () => { marks.style.display = '' } })
+    holder.innerHTML = ''
+    holder.append(view.el)
+    paintCounter()
   }
   const root = h('div.lab-body', { style: { padding: '18px', border: 'var(--bd)', borderRadius: 'var(--r)', background: 'var(--panel)', boxShadow: 'var(--sh)' } },
     h('div.ctrl-row', h('div.field', h('label', '種類'), sel), h('button.op', { onclick: make }, '新しい問題を出す'), show),
-    optRow, h('div.sep'),
-    h('div.arr-name', { style: { marginTop: 0 } }, '乱数列（重複なし）'), numBox, qBox, aBox)
+    optRow, h('div.sep'), holder, marks, counter)
   make()
-  return sec('ex-gen', 'Practice generator', '図示練習：ランダムな数列で手を動かす', '紙に自分で解いてから「解答を見る」。講義の疑似コードと同じ動き（ヒープは親と比べて上へ、バブルは右端から、など）で答えを出します。', root)
+  return sec('ex-gen', 'Practice generator', `図示練習：ランダムな問題で手を動かす（${ALL_GEN.length} 種類）`, '紙に自分で解いてから「解答を見る」→ ○×で自己採点。記録は「弱点ダッシュボード」に集計されます。ヒープ・2 分探索木・AVL・ハッシュ・整列 8 種・木の巡回・グラフ（BFS／隣接行列）・待ち行列・互除法・フィボナッチ・動的計画法など、試験の図示問題の主要パターンを網羅。', root)
+}
+
+/* ---------- 応用問題（設計） ---------- */
+function applied() {
+  const dets = APPLIED.map((p) => h('details.card', { id: p.id, style: { padding: '14px 18px', marginBottom: '10px' } },
+    h('summary', { style: { cursor: 'pointer', fontWeight: 900, display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' } },
+      h('span.tag', p.tag), h('span.lec-pill', `第${p.lec}回`), h('span', { html: p.title })),
+    h('div.prose', { style: { marginTop: '10px', maxWidth: 'none' } },
+      h('div.narr', { html: p.q }),
+      h('div.arr-name', '解答の流れ'),
+      h('ol', { style: { paddingLeft: '1.4em', lineHeight: 2 } }, p.steps.map((x) => h('li', { html: x }))),
+      callout('tip', '採点の観点', `<p>${p.point}</p>`),
+      h('a.btn', { href: `#/lecture/${p.lec}` }, `第${p.lec}回の講義へ`))))
+  const box = h('div', dets)
+  return sec('ex-apply', 'Applied problems', `応用問題：データ構造を選んで設計する（${APPLIED.length} 題）`,
+    '「どのデータ構造を」「操作を何回」「1 回いくらか」の 3 点を書けば計算量が出ます。まず自分で設計を書き、開いて照合しましょう。',
+    h('div.ctrl-row', h('button.op.ghost', { onclick: () => { dets.forEach((d) => (d.open = true)); typeset(box) } }, 'すべて開く'), h('button.op.ghost', { onclick: () => dets.forEach((d) => (d.open = false)) }, 'すべて閉じる')), box)
 }
 
 /* ---------- 7. 比較表 ---------- */
@@ -249,7 +285,7 @@ function pitfalls() {
 
 /* ---------- 9. 総合クイズ ---------- */
 function examQuiz() {
-  return sec('ex-quiz', 'Mixed quiz', '総合クイズ（第1〜13回を横断）', `${EXAM_QUIZ.length} 問。答えを見るまえに紙で解くと効果的。`, quiz('exam', EXAM_QUIZ))
+  return sec('ex-quiz', 'Mixed quiz', '総合クイズ（第1〜13回を横断）', `${QUIZ_ALL.length} 問。答えを見るまえに紙で解くと効果的。`, quiz('exam', QUIZ_ALL))
 }
 
 /* ---------- ナビ ---------- */
@@ -264,7 +300,7 @@ export function renderExam(root, LECTURES) {
     h('section.page-hero.wrap', h('div.eyebrow', 'Exam prep'), h('h1', '試験対策'),
       h('p', '期末試験（2027年1月6日・第1〜13回）に向けた総まとめ。案内・各回チェック・問題例の解答・証明集・図示の練習問題をひとつに。')),
     toc(),
-    info(cleanups), format(), checklist(LECTURES), samples(), proofs(), generator(), tables(), pitfalls(), examQuiz(),
+    info(cleanups), weak(LECTURES, cleanups), format(), checklist(LECTURES), samples(), proofs(), applied(), generator(), mock(cleanups, PROOF_ALL, APPLIED), tables(), pitfalls(), examQuiz(),
     h('div', { style: { height: '90px' } }))
   return () => cleanups.forEach((f) => f())
 }
