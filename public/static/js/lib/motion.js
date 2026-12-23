@@ -24,13 +24,20 @@ export function splitText(el, { skip = '.katex, .sub, .no-split', by = 'char' } 
         if (!text.trim()) return
         const frag = document.createDocumentFragment()
         const parts = by === 'word' ? text.split(/(\s+)/) : [...text]
-        parts.forEach((c) => {
-          if (/^\s+$/.test(c)) { frag.appendChild(document.createTextNode(c)); return }
-          const s = document.createElement('span')
-          s.className = 'ch'
-          s.textContent = c
-          s.style.setProperty('--i', i++)
-          frag.appendChild(s)
+        // 禁則: 英数字の並びは分割せず、開き括弧は次の字、閉じ括弧・句読点は前の字と一緒に折り返す
+        const units = by === 'word' ? parts : text.match(/\s+|[（「『【(]*(?:[A-Za-z0-9.,]+[分点回週問章個]?|[^\s])[）」』】)、。！？・ー]*/gu) || []
+        units.forEach((u) => {
+          if (/^\s+$/.test(u)) { frag.appendChild(document.createTextNode(u)); return }
+          const chars = by === 'word' ? [u] : [...u]
+          const box = chars.length > 1 ? frag.appendChild(document.createElement('span')) : frag
+          if (box !== frag) box.className = 'nw'
+          chars.forEach((c) => {
+            const s = document.createElement('span')
+            s.className = 'ch'
+            s.textContent = c
+            s.style.setProperty('--i', i++)
+            box.appendChild(s)
+          })
         })
         n.replaceWith(frag)
       } else if (n.nodeType === 1 && !n.matches(skip)) walk(n)

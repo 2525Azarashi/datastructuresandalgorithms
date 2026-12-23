@@ -83,12 +83,26 @@
 - KaTeX（数式）、Google Fonts（Space Grotesk / Zen Kaku Gothic New / JetBrains Mono）
 - データ保存: ブラウザ localStorage のみ（サーバ DB なし）
 
+## 開き方（ZIP を展開した場合）
+ES Modules を使うため、`index.html` のダブルクリックでは動かない。ローカルサーバで開く。
+```bash
+cd public && python3 -m http.server 8000   # http://localhost:8000
+```
+数式（KaTeX）とフォントは CDN から読み込むのでネット接続が必要。
+
+## 検査
+上のサーバを起動した状態で実行（Python の Playwright が必要）。
+```bash
+node tests/data.mjs                                          # クイズの正解番号・解説の整合性
+python3 tests/audit.py  http://localhost:8000/index.html     # 全画面の表示崩れ（PC/スマホ幅）
+python3 tests/clicks.py http://localhost:8000/index.html     # 全ボタンを押して例外を確認
+```
+
 ## 開発
 ```bash
-npm run build && pm2 start ecosystem.config.cjs   # http://localhost:3000
+npm install && npm run build && npx wrangler pages dev dist
 ```
 
 ## 未実装 / 次の一手
-- 第 5 回以降の講義資料の追加
 - 本番デプロイ（Cloudflare Pages）
-- 回をまたいだ総合演習モード、間違えた問題の復習リスト
+- 間違えた問題の復習リスト
