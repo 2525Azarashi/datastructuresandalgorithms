@@ -68,56 +68,72 @@ export function heroCanvas(canvas, onShape) {
       if (d2 < 140 * 140) { const f = (1 - Math.sqrt(d2) / 140) * 6; const d = Math.sqrt(d2) || 1; fx += (dx / d) * f; fy += (dy / d) * f }
       n.x += fx; n.y += fy
     }
-    // edges (ink, rounded)
-    const INK = '#3d2e54'
+    // 光の線: 細く、淡く
     ctx.lineCap = 'round'
+    ctx.globalCompositeOperation = 'lighter'
     edges.forEach(([a, b]) => {
       const A = nodes[a], B = nodes[b]
-      ctx.strokeStyle = 'rgba(61,46,84,.28)'; ctx.lineWidth = wide ? 3 : 2.4
+      ctx.strokeStyle = 'rgba(205,190,255,.32)'; ctx.lineWidth = 1
       ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke()
     })
-    // travelling pointer (= アルゴリズムがデータ構造を辿る)
-    const pi = Math.floor(scanT * 2.2) % Math.max(1, edges.length)
-    const pf = (scanT * 2.2) % 1
+    // 辿る光（= アルゴリズムがデータ構造を辿る）。通った道は余韻として残る
+    const speed = 2.0
+    const pi = Math.floor(scanT * speed) % Math.max(1, edges.length)
+    const pf = (scanT * speed) % 1
+    const visited = new Set(); for (let k = 0; k <= pi && k < edges.length; k++) { visited.add(edges[k][0]); visited.add(edges[k][1]) }
+    for (let k = 0; k < pi && k < edges.length; k++) {
+      const A = nodes[edges[k][0]], B = nodes[edges[k][1]]
+      const age = Math.max(0, 1 - (pi - k) / 7)
+      ctx.strokeStyle = `rgba(255,170,120,${0.5 * age})`; ctx.lineWidth = 1.6
+      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke()
+    }
+    let hx = -1, hy = -1
     if (edges[pi]) {
       const [a, b] = edges[pi], A = nodes[a], B = nodes[b]
-      const x = A.x + (B.x - A.x) * pf, y = A.y + (B.y - A.y) * pf
-      ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = wide ? 5 : 4
-      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(x, y); ctx.stroke()
+      hx = A.x + (B.x - A.x) * pf; hy = A.y + (B.y - A.y) * pf
+      const g = ctx.createLinearGradient(A.x, A.y, hx, hy)
+      g.addColorStop(0, 'rgba(255,170,120,0)'); g.addColorStop(1, 'rgba(255,214,170,.95)')
+      ctx.strokeStyle = g; ctx.lineWidth = wide ? 2.6 : 2
+      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(hx, hy); ctx.stroke()
     }
-    // nodes = candy balls with sticker shadow
-    const visited = new Set(); for (let k = 0; k <= pi && k < edges.length; k++) { visited.add(edges[k][0]); visited.add(edges[k][1]) }
-    const R = wide ? Math.min(19, W * 0.4 / (N - 1) * 0.44) : Math.min(14, W * 0.9 / (N - 1) * 0.42)
-    const PAL = ['#ffe0cc', '#d8eeff', '#d3f5e2', '#ebe2ff', '#fff3bf', '#ffdbe7']
+    // ノード = 呼吸する光の玉
+    const R = wide ? Math.min(17, W * 0.4 / (N - 1) * 0.42) : Math.min(12.5, W * 0.9 / (N - 1) * 0.4)
+    const HUE = [268, 290, 320, 205, 245, 335]
     nodes.forEach((n, i) => {
       const isCur = edges[pi] && edges[pi][0] === i
-      const bounce = isCur ? Math.sin(now / 90) * 2.5 : 0
-      const r = isCur ? R * 1.28 : R
-      const y = n.y - bounce
-      ctx.lineWidth = wide ? 2.6 : 2.2; ctx.strokeStyle = INK
-      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(n.x, y + (wide ? 4 : 3), r, 0, Math.PI * 2); ctx.fill()
-      ctx.beginPath(); ctx.arc(n.x, y, r, 0, Math.PI * 2)
-      ctx.fillStyle = isCur ? '#ff8a3d' : visited.has(i) ? '#3fa9f5' : PAL[i % PAL.length]
-      ctx.fill(); ctx.stroke()
-      // gloss
-      ctx.fillStyle = 'rgba(255,255,255,.55)'
-      ctx.beginPath(); ctx.ellipse(n.x - r * .36, y - r * .42, r * .26, r * .15, -0.6, 0, Math.PI * 2); ctx.fill()
-      if (isCur) {
-        // face
-        ctx.fillStyle = INK
-        const blink = (now % 3200) < 140
-        if (blink) { ctx.fillRect(n.x - r * .42, y - r * .12, r * .26, 2.2); ctx.fillRect(n.x + r * .16, y - r * .12, r * .26, 2.2) }
-        else { ctx.beginPath(); ctx.arc(n.x - r * .3, y - r * .1, r * .12, 0, 7); ctx.arc(n.x + r * .3, y - r * .1, r * .12, 0, 7); ctx.fill() }
-        ctx.strokeStyle = INK; ctx.lineWidth = 2.2
-        ctx.beginPath(); ctx.arc(n.x, y + r * .12, r * .22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke()
-        ctx.fillStyle = 'rgba(255,92,138,.55)'
-        ctx.beginPath(); ctx.ellipse(n.x - r * .58, y + r * .18, r * .14, r * .09, 0, 0, 7); ctx.ellipse(n.x + r * .58, y + r * .18, r * .14, r * .09, 0, 0, 7); ctx.fill()
-      } else {
-        ctx.fillStyle = visited.has(i) ? '#fff' : INK
-        ctx.font = `700 ${wide ? 13 : 10.5}px "Fredoka", sans-serif`
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-        ctx.fillText(n.v, n.x, y + 1)
-      }
+      const vis = visited.has(i)
+      const breathe = 1 + Math.sin(now / 900 + i * 0.9) * 0.08
+      const r = (isCur ? R * 1.3 : R) * breathe
+      const hue = isCur ? 22 : vis ? 28 : HUE[i % HUE.length]
+      const sat = isCur ? 100 : vis ? 95 : 85
+      const lum = isCur ? 78 : vis ? 72 : 78
+      const halo = r * (isCur ? 4.4 : vis ? 3.2 : 2.6)
+      const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, halo)
+      g.addColorStop(0, `hsla(${hue},${sat}%,${lum}%,${isCur ? .85 : vis ? .5 : .34})`)
+      g.addColorStop(0.35, `hsla(${hue},${sat}%,${lum - 8}%,${isCur ? .3 : .15})`)
+      g.addColorStop(1, `hsla(${hue},${sat}%,${lum - 10}%,0)`)
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(n.x, n.y, halo, 0, 6.2832); ctx.fill()
+      // 芯
+      const c = ctx.createRadialGradient(n.x - r * .25, n.y - r * .3, 0, n.x, n.y, r)
+      c.addColorStop(0, `hsla(${hue},100%,96%,.98)`)
+      c.addColorStop(0.55, `hsla(${hue},${sat}%,${lum}%,.9)`)
+      c.addColorStop(1, `hsla(${hue},${sat}%,${lum - 14}%,.55)`)
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 6.2832); ctx.fill()
+    })
+    // 先頭の光
+    if (hx >= 0) {
+      const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, 26)
+      g.addColorStop(0, 'rgba(255,244,225,.95)'); g.addColorStop(0.2, 'rgba(255,190,140,.55)'); g.addColorStop(1, 'rgba(255,150,110,0)')
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, 26, 0, 6.2832); ctx.fill()
+    }
+    ctx.globalCompositeOperation = 'source-over'
+    // 数値は soft な白で
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.font = `600 ${wide ? 12 : 9.5}px "Cormorant Garamond", "Fredoka", serif`
+    nodes.forEach((n, i) => {
+      const isCur = edges[pi] && edges[pi][0] === i
+      ctx.fillStyle = isCur ? 'rgba(90,40,30,.9)' : visited.has(i) ? 'rgba(70,40,60,.85)' : 'rgba(50,30,90,.8)'
+      ctx.fillText(n.v, n.x, n.y + 0.5)
     })
     raf = requestAnimationFrame(frame)
   }
